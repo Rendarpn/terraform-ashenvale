@@ -1,7 +1,7 @@
 // The screen of TERRAFORM: every panel the player sees, drawn from state.
 // Nothing here keeps its own numbers — it reads the state and writes HTML,
 // so what the player sees is always what the game actually holds.
-import { CONTRACTS, CREW, GAME, TRADE, UPGRADES, ZONES, ZONE_STATE, rankOf } from "./config.js";
+import { CONTRACTS, CREW, GAME, ROUTES, TRADE, UPGRADES, ZONES, ZONE_STATE, rankOf } from "./config.js";
 import {
   activeContract,
   currentScore,
@@ -9,12 +9,14 @@ import {
   daysLeft,
   seedsTotal,
   workBlockReason,
+  zoneName,
   zonesGreen,
 } from "./state.js";
 
 const fmt = (n) => n.toLocaleString("en-US");
 
 function sceneFor(s) {
+  if (s.view === "orbit") return "scene-space.jpg";
   if (s.jobsDone >= 6) return "scene-4.jpg";
   if (s.jobsDone >= 4) return "scene-3.jpg";
   if (s.jobsDone >= 2) return "scene-2.jpg";
@@ -28,7 +30,7 @@ function gauge(label, value, bar, barColor) {
 
 function header(s) {
   const { day, clock } = dayClock(s);
-  return `<header>
+  return `<header class="${s.view === "orbit" ? "orbit-h" : ""}">
     <div class="title"><div class="t1">${GAME.title}</div><div class="t2">${GAME.planet} - ${GAME.ship} - ${GAME.faction}</div></div>
     <div class="clock">T+${clock}</div>
     <div class="day"><div class="d1">DAY ${day}/${GAME.windowDays}</div><div class="d2">30-DAY WINDOW</div></div>
@@ -36,6 +38,10 @@ function header(s) {
 }
 
 function gaugeBar(s) {
+  // In orbit the cover carries its four big numbers in a panel over the
+  // scene instead of a gauge strip, so there is no gauge bar here.
+  if (s.view === "orbit") return "";
+  const fuel = gauge("FUEL", `${s.fuel}/${GAME.fuelMax}`, (s.fuel / GAME.fuelMax) * 100, "#e8b13c");
   return `<div class="gauges">
     ${gauge("ATMOS", `${s.atmos}%`, s.atmos, "#7ddc7a")}
     ${gauge("WATER", `${s.water}%`, s.water, "#6fb7e8")}
@@ -43,15 +49,37 @@ function gaugeBar(s) {
     ${gauge("BIOMASS", fmt(s.biomass), null, "")}
     ${gauge("CREDITS", fmt(s.credits), null, "")}
     ${gauge("POWER", s.power, s.power, "#e8b13c")}
+    ${fuel}
     ${gauge("JOBS", `${s.jobsDone}/6`, null, "")}
     ${gauge("POP", s.pop, null, "")}
   </div>`;
 }
 
 function bannerBar(s) {
+  if (s.view === "orbit" && !s.finished) {
+    // The fork, in big letters: the route decision with its fuel and time
+    // cost, and the cheaper alternative underneath it.
+    const land = ROUTES[0];
+    const scan = ROUTES[1];
+    const fork1 = s.landed
+      ? `${scan.name} - ${scan.costText}`
+      : `${land.name} - ${land.costText}`;
+    const fork2 = s.landed
+      ? `Ashen Flats landed - survey a zone from orbit - seeds aboard ${seedsTotal(s)}`
+      : `or ${scan.name} - burn ${scan.cost} fuel / 20 min - seeds aboard ${seedsTotal(s)} - window closes Day ${GAME.windowDays}`;
+    const tabs = `<button class="tab on" data-action="view" data-view="orbit">ORBIT</button>
+       <button class="tab" data-action="view" data-view="surface">SURFACE</button>
+       <button class="tab" data-action="view" data-view="tech">TECH &amp; TRADE</button>`;
+    return `<div class="banner fork">
+    <div class="btabs">${tabs}</div>
+    <div class="fork-text"><div class="fork1">${fork1}</div><div class="fork2">${fork2}</div></div>
+    <div class="bright">SCORE ${fmt(currentScore(s))} &nbsp;·&nbsp; DISCOVERIES ${s.discoveries}</div>
+  </div>`;
+  }
   const tabs = s.finished
     ? `<button class="tab" data-action="view" data-view="results">RESULTS</button>`
-    : `<button class="tab${s.view === "surface" ? " on" : ""}" data-action="view" data-view="surface">SURFACE</button>
+    : `<button class="tab${s.view === "orbit" ? " on" : ""}" data-action="view" data-view="orbit">ORBIT</button>
+       <button class="tab${s.view === "surface" ? " on" : ""}" data-action="view" data-view="surface">SURFACE</button>
        <button class="tab${s.view === "tech" ? " on" : ""}" data-action="view" data-view="tech">TECH &amp; TRADE</button>`;
   return `<div class="banner">
     <div class="btabs">${tabs}</div>
@@ -284,6 +312,50 @@ function footer(s) {
   </footer>`;
 }
 
+function orbitView(s) {
+  const land = ROUTES[0];
+  const scan = ROUTES[1];
+  const zone = zoneName(s.selectedZone);
+  const logLines = s.log.slice(-3).map((l) => `<div class="olog-line">${l}</div>`).join("");
+  const landBtn = s.landed
+    ? `<button class="obtn" disabled><div class="ob1">LANDED - ON THE SURFACE</div><div class="ob2">Ashen Flats - seeds aboard ${seedsTotal(s)}</div></button>`
+    : `<button class="obtn hot" data-action="route" data-route="land"><div class="ob1">${land.name}</div><div class="ob2">${land.costText} [L]</div></button>`;
+  const scanBtn = s.fuel < scan.cost
+    ? `<button class="obtn" disabled><div class="ob1">${scan.name} - ${zone.toUpperCase()}</div><div class="ob2">NOT ENOUGH FUEL</div></button>`
+    : `<button class="obtn${s.landed ? " hot" : ""}" data-action="route" data-route="scan"><div class="ob1 small">${scan.name} - ${zone.toUpperCase()}</div><div class="ob2">${scan.costText} [O]</div></button>`;
+  return `<div class="main"><div class="orbit">
+    <svg class="traj" viewBox="0 0 1280 566" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M 1150 255 Q 1240 325 1130 398" fill="none" stroke="#0a0806" stroke-width="8" opacity="0.65"/>
+      <path d="M 1150 255 Q 1240 325 1130 398" fill="none" stroke="#ffd97a" stroke-width="4" stroke-dasharray="10 8" opacity="0.95"/>
+      <circle cx="1150" cy="255" r="6" fill="#ffd97a"/>
+      <circle cx="1130" cy="398" r="11" fill="none" stroke="#ffd97a" stroke-width="3"/>
+      <circle cx="1130" cy="398" r="4" fill="#ffd97a"/>
+    </svg>
+    <div class="traj-label">BURN 40</div>
+    <div class="orbit-stats">
+      <div class="ostat"><div class="oslabel">FUEL</div><div class="osvalue">${s.fuel}/${GAME.fuelMax}</div></div>
+      <div class="ostat"><div class="oslabel">DAY</div><div class="osvalue">${dayClock(s).day}/${GAME.windowDays}</div></div>
+      <div class="ostat"><div class="oslabel">JOBS</div><div class="osvalue">${s.jobsDone}/6</div></div>
+      <div class="ostat"><div class="oslabel">CREDITS</div><div class="osvalue">${fmt(s.credits)}</div></div>
+    </div>
+    <div class="planet-tags">
+      <div class="ptag">&#9670; Ashen Flats - seed it &middot; +240 biomass</div>
+      <div class="ptag">&#9670; North Ice Cap - melt it &middot; +13 water</div>
+    </div>
+    <div class="planet-label"><div class="pl1">ASHENVALE</div><div class="pl2">Ashen Flats &middot; dead - land it</div></div>
+    <div class="orbit-log">
+      <h2>TERRAFORM LOG</h2>
+      ${logLines}
+      <div class="olog-status">ATMOS ${s.atmos}% &middot; WATER ${s.water}% &middot; TEMP ${s.temp > 0 ? "+" : ""}${s.temp} C &middot; BIOMASS ${fmt(s.biomass)}</div>
+      <div class="olog-status2">SEEDS ${seedsTotal(s)} &middot; POWER ${s.power} &middot; POP ${s.pop} &middot; 6 contracts &middot; TECH ${s.upgradesOwned.length}/6 &middot; TRADE open</div>
+    </div>
+    <div class="orbit-actions">
+      <div class="obtn-row">${landBtn}${scanBtn}</div>
+      <button class="obtn chart" data-action="view" data-view="surface"><div class="ob1">&#9733; CHART [C]</div><div class="ob2">Ashenvale zone map - 6 zones</div></button>
+    </div>
+  </div></div>`;
+}
+
 function surfaceView(s) {
   if (s.jobsDone >= 2) {
     return `<div class="main">
@@ -323,7 +395,7 @@ function resultsView(s) {
 
 // Draw the whole screen from state.
 export function render(s) {
-  const main = s.view === "results" ? resultsView(s) : s.view === "tech" ? techView(s) : surfaceView(s);
+  const main = s.view === "results" ? resultsView(s) : s.view === "tech" ? techView(s) : s.view === "orbit" ? orbitView(s) : surfaceView(s);
   return `${header(s)}${gaugeBar(s)}${bannerBar(s)}${main}${footer(s)}`;
 }
 

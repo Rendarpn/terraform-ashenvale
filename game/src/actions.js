@@ -2,7 +2,7 @@
 // buy Charter seed stock, fit an upgrade, trade at the Dome. Each action
 // advances the clock, writes one line to the Terraform Log, and changes the
 // numbers through the deltas in config.js — never by a magic number here.
-import { CONTRACTS, GAME, TRADE, UPGRADES, ZONE_STATE } from "./config.js";
+import { CONTRACTS, GAME, ROUTES, TRADE, UPGRADES, ZONE_STATE } from "./config.js";
 import { activeContract, dayClock, workBlockReason, zoneName, zonesGreen } from "./state.js";
 
 function stamp(s) {
@@ -35,16 +35,68 @@ function milestoneMin(c) {
   return (c.milestone.day - 1) * 1440 + h * 60 + m;
 }
 
+// Choose a route out of orbit: the fuel-and-time decision on the cover.
+// LAND burns 40 fuel and 2 hours, puts the ship down on the Flats and
+// surveys them; ORBIT SCAN burns 10 fuel and 20 minutes to survey the
+// selected zone from orbit, fast where a surface scan is free but slow.
+// Both refuse when the tanks cannot pay for them.
+export function chooseRoute(s, routeId) {
+  const r = ROUTES.find((x) => x.id === routeId);
+  if (!r) return s;
+  if (routeId === "land") {
+    if (s.landed) {
+      s.message = "Already on the surface.";
+      return s;
+    }
+    if (s.fuel < r.cost) {
+      s.message = `Not enough fuel to land - need ${r.cost}.`;
+      return s;
+    }
+    s.fuel -= r.cost;
+    addMinutes(s, r.minutes);
+    s.landed = true;
+    s.scanned.flats = true;
+    s.zones.flats = "landing";
+    s.view = "surface";
+    const { clock } = dayClock(s);
+    logLine(s, `T+${clock} - LAND ASHEN FLATS: burn ${r.cost} fuel. SS Verdant down.`);
+    s.banner = "LANDING: ASHEN FLATS - Seeds aboard 240 - Zone 1 of 6";
+    s.message = "SS Verdant down on the Ashen Flats.";
+    return s;
+  }
+  if (s.fuel < r.cost) {
+    s.message = `Not enough fuel for an orbit scan - need ${r.cost}.`;
+    return s;
+  }
+  s.fuel -= r.cost;
+  addMinutes(s, r.minutes);
+  s.telemetry.scans += 1;
+  const zoneId = s.selectedZone;
+  const { clock } = dayClock(s);
+  if (!s.scanned[zoneId]) {
+    s.scanned[zoneId] = true;
+    logLine(s, `T+${clock} - ORBIT SCAN: ${zoneName(zoneId)} surveyed. Burn ${r.cost} fuel.`);
+    s.message = `${zoneName(zoneId)} surveyed from orbit.`;
+  } else {
+    logLine(s, `T+${clock} - ORBIT SCAN: ${zoneName(zoneId)} re-surveyed. Burn ${r.cost} fuel.`);
+    s.message = `${zoneName(zoneId)} re-surveyed from orbit.`;
+  }
+  return s;
+}
+
 // Scan a zone: the first scan of a zone is a discovery and opens the route
 // to its contract; later scans just refresh the survey and the clock.
 export function scanZone(s, zoneId) {
   s.selectedZone = zoneId;
+  if (!s.landed) {
+    s.message = "Land first - orbit scan is on the ORBIT tab.";
+    return s;
+  }
   addMinutes(s, GAME.scanMinutes);
   s.telemetry.scans += 1;
   const { clock } = dayClock(s);
   if (!s.scanned[zoneId]) {
     s.scanned[zoneId] = true;
-    s.discoveries += 1;
     logLine(s, `T+${clock} - Scan: ${zoneName(zoneId)} surveyed. ${ZONE_STATE[s.zones[zoneId]].label.toLowerCase()} ground, worth reaching.`);
     s.message = `${zoneName(zoneId)} scanned - new survey in the log.`;
   } else {
@@ -75,6 +127,7 @@ export function workContract(s) {
   if (c.grants && !s.upgradesOwned.includes(c.grants)) s.upgradesOwned.push(c.grants);
   s.totalMin = Math.max(s.totalMin, milestoneMin(c));
   s.jobsDone += 1;
+  s.discoveries += 1;
   s.contracts[s.jobsDone - 1].status = "done";
   const next = CONTRACTS[s.jobsDone];
   if (next) s.contracts[s.jobsDone].status = "active";
@@ -88,7 +141,6 @@ export function workContract(s) {
   if (s.jobsDone === CONTRACTS.length) {
     s.finished = true;
     s.view = "results";
-    s.discoveries += 1;
     const finalScore = s.biomass + s.atmos * 50 + s.water * 50 + s.pop * 20 + s.jobsDone * 1000 + s.crew[0] + s.crew[1] + s.crew[2];
     logLine(s, `T+${clock} - ASHENVALE LIVES. Score ${finalScore.toLocaleString("en-US")}.`);    s.message = "ASHENVALE LIVES - Terraform complete.";
   } else {

@@ -15,8 +15,20 @@ export const GAME = {
   seedStockBonus: { microbe: 10, grass: 10, tree: 10, algae: 10 },
   scanMinutes: 35,
   tradeMinutes: 5,
+  landMinutes: 120,
+  orbitScanMinutes: 20,
+  fuelMax: 120,
   objective: "TERRAFORM ASHENVALE - turn the dead world green in 30 days",
 };
+
+// The two routes out of orbit: fuel and time are the decision. LAND is the
+// slow, expensive way down; ORBIT SCAN is fast but burns fuel for a survey
+// a surface scan does for free, only slower. Both are real actions in
+// actions.js, and the fuel they burn is tracked in state.
+export const ROUTES = [
+  { id: "land", name: "LAND ASHEN FLATS", cost: 40, minutes: 120, costText: "BURN 40 FUEL / 2 HRS", note: "Down to the Flats - seeds aboard 240" },
+  { id: "scan", name: "ORBIT SCAN", cost: 10, minutes: 20, costText: "BURN 10 FUEL / 20 MIN", note: "Survey one zone from orbit - fast, costs fuel" },
+];
 
 // Score = BIOMASS + ATMOS x50 + WATER x50 + POPULATION x20 + JOBS x1,000 + CREW
 // (CREW = the three morale figures added together).
@@ -155,22 +167,22 @@ export const TRADE = [
 export const CHECKPOINTS = [
   null,
   {
-    shot: 1, day: 1, clock: "02:14", atmos: 4, water: 2, temp: -41, biomass: 0,
-    credits: 2400, power: 68, jobsDone: 0, pop: 12, crew: [82, 78, 85], discoveries: 1,
+    shot: 1, day: 1, clock: "00:41", atmos: 4, water: 2, temp: -41, biomass: 0,
+    credits: 2400, power: 68, fuel: 120, jobsDone: 0, pop: 12, crew: [82, 78, 85], discoveries: 1,
     seeds: { microbe: 80, grass: 60, tree: 40, algae: 60 },
-    zones: { flats: "landing", ice: "dead", grove: "dead", river: "dead", dome: "dead", crater: "dead" },
+    zones: { flats: "dead", ice: "dead", grove: "dead", river: "dead", dome: "dead", crater: "dead" },
     telemetry: { seedsSown: 0, iceMelted: 0, waterReleased: 0, scans: 1, zonesGreen: 0 },
     upgradesOwned: [],
-    banner: "LANDING: ASHEN FLATS - Seeds aboard 240 - Zone 1 of 6",
+    banner: "ORBIT: ASHENVALE - Choose a route - Fuel is the decision",
     log: [
-      "T+00:41 - SS Verdant down on Ashen Flats. Air thin, -41 C.",
-      "T+01:30 - Scan: ice under North Ice Cap. Microbes viable.",
-      "T+02:14 - First seed canister opened. Day 1 of 30.",
+      "T+00:12 - SS Verdant in orbit over Ashenvale. Air thin, -41 C.",
+      "T+00:30 - Scan: ice under North Ice Cap. Microbes viable.",
+      "T+00:41 - Route decision: fuel is the decision. Land or scan?",
     ],
   },
   {
     shot: 2, day: 6, clock: "06:40", atmos: 18, water: 15, temp: -22, biomass: 240,
-    credits: 3100, power: 74, jobsDone: 2, pop: 24, crew: [86, 84, 88], discoveries: 3,
+    credits: 3100, power: 74, fuel: 80, jobsDone: 2, pop: 24, crew: [86, 84, 88], discoveries: 3,
     seeds: { microbe: 70, grass: 70, tree: 50, algae: 70 },
     zones: { flats: "seeded", ice: "melting", grove: "green", river: "dead", dome: "dead", crater: "dead" },
     telemetry: { seedsSown: 2400, iceMelted: 38000, waterReleased: 0, scans: 4, zonesGreen: 1 },
@@ -182,27 +194,28 @@ export const CHECKPOINTS = [
       { title: "New zone unlocked", text: "First Grove - River Channels next" },
     ],
     log: [
-      "T+02:14 - First seed canister opened. Day 1 of 30.",
+      "T+02:41 - LAND ASHEN FLATS: burn 40 fuel. SS Verdant down.",
       "T+06:40 - DISCOVERY: Microbes take hold. First green.",
       "T+06:40 - Ice Cap meltwater reaches the Flats. +240 Biomass.",
     ],
   },
   {
     shot: 3, day: 12, clock: "12:05", atmos: 47, water: 52, temp: 3, biomass: 1850,
-    credits: 4620, power: 82, jobsDone: 4, pop: 68, crew: [90, 89, 91], discoveries: 5,
+    credits: 4620, power: 82, fuel: 70, jobsDone: 4, pop: 68, crew: [90, 89, 91], discoveries: 5,
     seeds: { microbe: 70, grass: 50, tree: 30, algae: 70 },
     zones: { flats: "green", ice: "green", grove: "green", river: "green", dome: "dead", crater: "dead" },
     telemetry: { seedsSown: 7400, iceMelted: 38000, waterReleased: 41000, scans: 8, zonesGreen: 4 },
     upgradesOwned: ["vats", "melters", "drones", "gates"],
     banner: "DAY 12 - Half the world is green - River Channels open",
     log: [
+      "T+09:20 - First Grove planted. Trees stand on Ashenvale.",
+      "T+09:40 - ORBIT SCAN: River Channels surveyed. Burn 10 fuel.",
       "T+12:05 - River Channels open. Water 52.",
-      "T+12:05 - Dome frame up. First Grove planted.",
     ],
   },
   {
     shot: 4, day: 18, clock: "18:00", atmos: 81, water: 78, temp: 14, biomass: 4200,
-    credits: 7850, power: 90, jobsDone: 6, pop: 140, crew: [94, 91, 96], discoveries: 7,
+    credits: 7850, power: 90, fuel: 70, jobsDone: 6, pop: 140, crew: [94, 91, 96], discoveries: 7,
     seeds: { microbe: 70, grass: 30, tree: 10, algae: 70 },
     zones: { flats: "green", ice: "green", grove: "green", river: "green", dome: "green", crater: "green" },
     telemetry: { seedsSown: 12400, iceMelted: 38000, waterReleased: 41000, scans: 11, zonesGreen: 6 },

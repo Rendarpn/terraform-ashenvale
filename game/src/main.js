@@ -1,7 +1,7 @@
 // The bootstrap of TERRAFORM: build the state, draw the screen, and wire
 // every click and key to one action. One delegated listener handles the
 // whole screen, so re-rendering never drops a button.
-import { buySeedStock, buyUpgrade, scanZone, trade, workContract } from "./actions.js";
+import { buySeedStock, buyUpgrade, chooseRoute, scanZone, trade, workContract } from "./actions.js";
 import { render, sceneFor } from "./render.js";
 import { markShotReady, stateForQuery } from "./shots.js";
 import { freshState } from "./state.js";
@@ -36,6 +36,8 @@ app.addEventListener("click", (e) => {
     act((s) => buySeedStock(s));
   } else if (action === "buy-upgrade") {
     act((s) => buyUpgrade(s, el.dataset.id));
+  } else if (action === "route") {
+    act((s) => chooseRoute(s, el.dataset.route));
   } else if (action === "trade-buy") {
     act((s) => trade(s, el.dataset.id, "buy"));
   } else if (action === "trade-sell") {
@@ -60,6 +62,13 @@ document.addEventListener("keydown", (e) => {
     act((s) => workContract(s));
   } else if (e.key === "t" || e.key === "T") {
     state.view = state.view === "tech" ? "surface" : "tech";
+    draw();
+  } else if (e.key === "l" || e.key === "L") {
+    if (state.view === "orbit") act((s) => chooseRoute(s, "land"));
+  } else if (e.key === "o" || e.key === "O") {
+    if (state.view === "orbit") act((s) => chooseRoute(s, "scan"));
+  } else if (e.key === "c" || e.key === "C") {
+    state.view = "surface";
     draw();
   } else if (e.key === "m" || e.key === "M") {
     state.view = "surface";

@@ -16,7 +16,10 @@ export function minutesToDayClock(total) {
   return { day, clock: `${h}:${m}` };
 }
 
-// A fresh run: Day 1, landed on the Ashen Flats, nothing done yet.
+// A fresh run: Day 1, in orbit over Ashenvale, fuel full, nothing done
+// yet. The ice under the North Ice Cap is already surveyed from orbit -
+// that is discovery 1, and the first thing the player does is choose a
+// route: land, or scan from orbit first.
 export function freshState() {
   const cp = CHECKPOINTS[1];
   const s = {
@@ -27,14 +30,16 @@ export function freshState() {
     biomass: cp.biomass,
     credits: cp.credits,
     power: cp.power,
+    fuel: cp.fuel,
     jobsDone: cp.jobsDone,
     pop: cp.pop,
     crew: [...cp.crew],
     discoveries: cp.discoveries,
     seeds: { ...cp.seeds },
     seedStockBought: false,
+    landed: false,
     zones: { ...cp.zones },
-    scanned: { flats: true, ice: false, grove: false, river: false, dome: false, crater: false },
+    scanned: { flats: false, ice: true, grove: false, river: false, dome: false, crater: false },
     selectedZone: "flats",
     contracts: CONTRACTS.map((c) => ({ id: c.id, status: "locked" })),
     upgradesOwned: [],
@@ -43,7 +48,7 @@ export function freshState() {
     log: [...cp.log],
     banner: cp.banner,
     payoff: [],
-    view: "surface",
+    view: "orbit",
     finished: false,
     message: "",
   };
@@ -63,14 +68,16 @@ export function checkpointState(n) {
   s.biomass = cp.biomass;
   s.credits = cp.credits;
   s.power = cp.power;
+  s.fuel = cp.fuel;
   s.jobsDone = cp.jobsDone;
   s.pop = cp.pop;
   s.crew = [...cp.crew];
   s.discoveries = cp.discoveries;
   s.seeds = { ...cp.seeds };
   s.seedStockBought = n >= 2;
+  s.landed = n >= 2;
   s.zones = { ...cp.zones };
-  s.scanned = { flats: true, ice: n >= 2, grove: n >= 2, river: n >= 3, dome: n >= 3, crater: n >= 4 };
+  s.scanned = { flats: n >= 2, ice: true, grove: n >= 2, river: n >= 3, dome: n >= 3, crater: n >= 4 };
   s.selectedZone = n === 2 ? "grove" : "flats";
   s.upgradesOwned = [...cp.upgradesOwned];
   s.telemetry = { ...cp.telemetry };
@@ -81,7 +88,7 @@ export function checkpointState(n) {
     id: c.id,
     status: i < s.jobsDone ? "done" : i < s.jobsDone + 2 ? "active" : "locked",
   }));
-  s.view = n === 3 ? "tech" : n === 4 ? "results" : "surface";
+  s.view = n === 1 ? "orbit" : n === 3 ? "tech" : n === 4 ? "results" : "surface";
   s.finished = n === 4;
   return s;
 }
@@ -95,6 +102,7 @@ export function activeContract(s) {
 export function workBlockReason(s) {
   const c = activeContract(s);
   if (!c) return "";
+  if (!s.landed) return "Choose a route first";
   if (!s.scanned[c.zone]) return `Scan ${zoneName(c.zone)} first`;
   if (c.seedCost) {
     for (const [kind, n] of Object.entries(c.seedCost)) {

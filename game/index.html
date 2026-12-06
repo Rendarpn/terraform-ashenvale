@@ -7,8 +7,11 @@
 <title>TERRAFORM - Ashenvale</title>
 <style>
   /* TERRAFORM: the screen of the game. One fixed 1280x720 frame: header,
-     eight gauges, banner, the painted surface of Ashenvale behind dark
-     glass panels, and the objective bar. System fonts only, no network. */
+     gauges, banner, the painted surface of Ashenvale behind dark
+     glass panels, and the objective bar. System fonts only, no network.
+     In orbit the cover is the space scene itself: four big numbers in a
+     panel, the route fork in big letters, the trajectory to the planet,
+     the terraform log, and the big route buttons. */
   html, body { margin: 0; height: 100%; overflow: hidden; background: #14100c;
     font-family: Arial, Helvetica, sans-serif; color: #f0e8d8; }
   #stage { position: fixed; inset: 0; background-size: cover; background-position: center 30%; }
@@ -48,6 +51,52 @@
   .msg { position: absolute; bottom: 44px; right: 16px; background: rgba(12,10,8,.92);
     border: 1px solid #e8b13c; color: #ffd97a; font-size: 12px; font-weight: 700;
     padding: 6px 12px; border-radius: 6px; }
+  /* orbit cover: big serif gold title, day hidden (it lives in the stats panel) */
+  .orbit-h .t1 { font-size: 34px; font-family: Georgia, 'Times New Roman', serif; letter-spacing: 1px; }
+  .orbit-h .day { display: none; }
+  /* orbit cover: the fork banner, big letters with the alternative below */
+  .banner.fork { height: 62px; }
+  .fork-text { flex: 1; text-align: center; min-width: 0; }
+  .fork1 { font-size: 24px; font-weight: 800; color: #ffd97a; letter-spacing: 1px; line-height: 1.15; }
+  .fork2 { font-size: 12px; color: #e8dcc0; margin-top: 2px; }
+  /* orbit view: four big numbers top-right, planet tags, trajectory, log + buttons */
+  .orbit { position: absolute; inset: 0; }
+  .traj { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .traj-label { position: absolute; left: 1160px; top: 270px; background: rgba(10,8,6,.88);
+    border: 1px solid #e8b13c; color: #ffd97a; font-size: 15px; font-weight: 800;
+    padding: 3px 10px; border-radius: 6px; letter-spacing: 1px; }
+  .orbit-stats { position: absolute; top: 14px; right: 16px; display: grid;
+    grid-template-columns: 1fr 1fr; gap: 4px 22px; background: rgba(10,8,6,.82);
+    border: 1px solid #8a6a2f; border-radius: 8px; padding: 10px 18px; }
+  .oslabel { font-size: 10px; letter-spacing: 1px; color: #c9b48a; }
+  .osvalue { font-size: 26px; font-weight: 800; line-height: 1.15; }
+  .planet-tags { position: absolute; right: 16px; top: 150px; display: flex;
+    flex-direction: column; gap: 8px; align-items: flex-end; }
+  .ptag { background: rgba(10,8,6,.82); border: 1px solid #8a6a2f; border-radius: 6px;
+    padding: 5px 10px; font-size: 13px; font-weight: 700; color: #ffd97a; }
+  .planet-label { position: absolute; right: 24px; bottom: 200px; text-align: right; }
+  .pl1 { font-size: 24px; font-weight: 800; letter-spacing: 2px; color: #f0e8d8;
+    text-shadow: 0 2px 4px #000, 0 0 8px #000; }
+  .pl2 { font-size: 13px; color: #ffd97a; text-shadow: 0 1px 3px #000, 0 0 6px #000; }
+  .orbit-log { position: absolute; top: 14px; left: 16px; width: 470px;
+    background: rgba(10,8,6,.86); border: 1px solid #8a6a2f; border-radius: 8px;
+    padding: 10px 14px; }
+  .orbit-log h2 { font-size: 11px; letter-spacing: 1px; color: #e8b13c; margin: 0 0 6px; }
+  .olog-line { font-size: 12px; line-height: 1.5; color: #e8dcc0;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .olog-status { font-size: 12px; font-weight: 700; color: #e8d9a8; margin-top: 6px; }
+  .olog-status2 { font-size: 12px; color: #c9b48a; margin-top: 2px; }
+  .orbit-actions { position: absolute; right: 16px; bottom: 14px; width: 580px;
+    display: flex; flex-direction: column; gap: 10px; }
+  .obtn-row { display: flex; gap: 10px; flex: 1; }
+  .obtn { flex: 1; background: #2a2113; color: #e8d9a8; border: 1px solid #8a6a2f;
+    border-radius: 8px; cursor: pointer; padding: 10px; text-align: center; }
+  .obtn.hot { background: #e8b13c; color: #1a1206; border-color: #e8b13c; }
+  .obtn:disabled { background: #4a4034; color: #9a8f7a; cursor: default; }
+  .obtn .ob1 { font-size: 20px; font-weight: 800; letter-spacing: 1px; line-height: 1.15; }
+  .obtn .ob1.small { font-size: 17px; }
+  .obtn .ob2 { font-size: 13px; font-weight: 700; margin-top: 3px; }
+  .obtn.chart { flex: none; width: 100%; }
   .panel { position: absolute; box-sizing: border-box; background: rgba(12,10,8,.84);
     border: 1px solid #8a6a2f; border-radius: 8px; padding: 10px 12px; overflow: hidden; }
   .panel h2 { font-size: 12px; letter-spacing: 1px; color: #e8b13c; margin: 0 0 8px; }
