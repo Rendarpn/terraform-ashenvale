@@ -2,7 +2,7 @@
 // buy Charter seed stock, fit an upgrade, trade at the Dome. Each action
 // advances the clock, writes one line to the Terraform Log, and changes the
 // numbers through the deltas in config.js — never by a magic number here.
-import { CONTRACTS, GAME, ROUTES, TRADE, UPGRADES, ZONE_STATE } from "./config.js";
+import { CONTRACTS, GAME, ROUTES, TRADE, UPGRADES, ZONE_STATE, orbitScanCost } from "./config.js";
 import { activeContract, dayClock, workBlockReason, zoneName, zonesGreen } from "./state.js";
 
 function stamp(s) {
@@ -64,21 +64,26 @@ export function chooseRoute(s, routeId) {
     s.message = "SS Verdant down on the Ashen Flats.";
     return s;
   }
-  if (s.fuel < r.cost) {
-    s.message = `Not enough fuel for an orbit scan - need ${r.cost}.`;
+  // An orbit scan of the selected zone: the base 10 fuel plus that zone's
+  // hazard extra, charged for real. A clear lane costs 10; a dust storm
+  // costs 18. The survey is fast where a surface scan is free but slow,
+  // so fuel against time is the decision on every zone.
+  const scanCost = orbitScanCost(s.selectedZone);
+  if (s.fuel < scanCost) {
+    s.message = `Not enough fuel for an orbit scan - need ${scanCost}.`;
     return s;
   }
-  s.fuel -= r.cost;
+  s.fuel -= scanCost;
   addMinutes(s, r.minutes);
   s.telemetry.scans += 1;
   const zoneId = s.selectedZone;
   const { clock } = dayClock(s);
   if (!s.scanned[zoneId]) {
     s.scanned[zoneId] = true;
-    logLine(s, `T+${clock} - ORBIT SCAN: ${zoneName(zoneId)} surveyed. Burn ${r.cost} fuel.`);
+    logLine(s, `T+${clock} - ORBIT SCAN: ${zoneName(zoneId)} surveyed. Burn ${scanCost} fuel.`);
     s.message = `${zoneName(zoneId)} surveyed from orbit.`;
   } else {
-    logLine(s, `T+${clock} - ORBIT SCAN: ${zoneName(zoneId)} re-surveyed. Burn ${r.cost} fuel.`);
+    logLine(s, `T+${clock} - ORBIT SCAN: ${zoneName(zoneId)} re-surveyed. Burn ${scanCost} fuel.`);
     s.message = `${zoneName(zoneId)} re-surveyed from orbit.`;
   }
   return s;

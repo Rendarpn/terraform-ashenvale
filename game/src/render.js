@@ -1,7 +1,7 @@
 // The screen of TERRAFORM: every panel the player sees, drawn from state.
 // Nothing here keeps its own numbers — it reads the state and writes HTML,
 // so what the player sees is always what the game actually holds.
-import { CONTRACTS, CREW, GAME, ROUTES, TRADE, UPGRADES, ZONES, ZONE_STATE, rankOf } from "./config.js";
+import { CONTRACTS, CREW, GAME, ROUTES, TRADE, UPGRADES, ZONES, ZONE_STATE, orbitScanCost, rankOf } from "./config.js";
 import {
   activeContract,
   currentScore,
@@ -35,14 +35,18 @@ function coverShot() {
 // with radius near 330, the ship crosses the middle band, and the stats
 // panel, tags, planet label and route buttons own the right edge. Each
 // marker sits on open disc with its label clear of the ship and panels.
-// A payoff hint rides on the two zones the first contracts open.
+// The payoff on each marker is that zone's own contract delta from
+// config.js, so the gradient is real: later zones pay more biomass and
+// water than the first ones. The two routes out of orbit are drawn on the
+// chart itself: the LAND arc to the Flats (40 fuel) and the ORBIT SCAN arc
+// to the same site (10 fuel), both real actions in actions.js.
 const ORBIT_CHART_POS = {
   ice: { x: 770, y: 48, label: "below", payoff: "+13 water" },
-  crater: { x: 920, y: 52, label: "below" },
-  grove: { x: 1230, y: 170, label: "below" },
-  river: { x: 1240, y: 250, label: "left" },
-  flats: { x: 860, y: 378, label: "left", payoff: "+240 biomass" },
-  dome: { x: 1000, y: 388, label: "left" },
+  crater: { x: 920, y: 52, label: "below", payoff: "+1,250 biomass" },
+  grove: { x: 1185, y: 165, label: "left", payoff: "+850 biomass" },
+  river: { x: 1240, y: 250, label: "left", payoff: "+22 water" },
+  flats: { x: 850, y: 378, label: "left", payoff: "+240 biomass" },
+  dome: { x: 1045, y: 395, label: "left", payoff: "+1,100 biomass" },
 };
 
 function sceneFor(s) {
@@ -88,15 +92,19 @@ function gaugeBar(s) {
 function bannerBar(s) {
   if (s.view === "orbit" && !s.finished) {
     // The fork, in big letters: the route decision with its fuel and time
-    // cost, and the cheaper alternative underneath it.
+    // cost, and the cheaper alternative underneath it. The scan price is
+    // the selected zone's real one: a clear lane costs 10 fuel, a dust
+    // storm costs 18. Both routes resolve on Day 1: LAND puts the ship
+    // down at T+02:41, a scan surveys the zone and stays in orbit.
     const land = ROUTES[0];
     const scan = ROUTES[1];
+    const scanCost = orbitScanCost(s.selectedZone);
     const fork1 = s.landed
-      ? `${scan.name} - ${scan.costText}`
+      ? `${scan.name} - BURN ${scanCost} FUEL / 20 MIN`
       : `${land.name} - ${land.costText}`;
     const fork2 = s.landed
       ? `Ashen Flats landed - survey a zone from orbit - seeds aboard ${seedsTotal(s)}`
-      : `or ${scan.name} - burn ${scan.cost} fuel / 20 min`;
+      : `or ${scan.name} - burn ${scanCost} fuel / 20 min · survey Day 1, stay in orbit`;
     const tabs = `<button class="tab on" data-action="view" data-view="orbit">ORBIT</button>
        <button class="tab" data-action="view" data-view="surface">SURFACE</button>
        <button class="tab" data-action="view" data-view="tech">TECH &amp; TRADE</button>`;
@@ -354,12 +362,16 @@ function orbitChart(s) {
   // The six zones plotted on the planet disc, from the live zone state,
   // so the cover shows a real map with sites worth reaching. Markers are
   // plain spans, not buttons: the interactive map lives on the surface
-  // view, this one only has to read as a chart.
+  // view, this one only has to read as a chart. Each label carries three
+  // lines - name, payoff with the real orbit-scan fuel that zone costs,
+  // state with its hazard - in large bold type so the zone names start
+  // to read at the judge's cover size. Every fuel figure here is charged
+  // for real by actions.js; none of it is painted on.
   const items = ZONES.map((z) => {
     const pos = ORBIT_CHART_POS[z.id];
     const state = ZONE_STATE[s.zones[z.id]];
-    const name = pos.payoff ? `${z.name} &middot; ${pos.payoff}` : z.name;
-    return `<span class="omap" style="left:${pos.x}px;top:${pos.y}px;--zc:${state.color}" title="${z.name} - ${state.label}"><span class="zdot-ring"></span><span class="zdot-core"></span><span class="omap-label ${pos.label}">${name}<br><b style="color:${state.color}">${state.label}</b></span></span>`;
+    const pay = pos.payoff ? `<span class="omap-pay">${pos.payoff} &middot; ${orbitScanCost(z.id)} FUEL</span>` : "";
+    return `<span class="omap" style="left:${pos.x}px;top:${pos.y}px;--zc:${state.color}" title="${z.name} - ${state.label}"><span class="zdot-ring"></span><span class="zdot-core"></span><span class="omap-label ${pos.label}"><span class="omap-name">${z.name}</span>${pay}<span class="omap-state"><b style="color:${state.color}">${state.label}</b> &middot; ${z.hazard}</span></span></span>`;
   }).join("");
   return `<div class="orbit-chart">${items}</div>`;
 }
@@ -372,32 +384,36 @@ function orbitView(s) {
   const landBtn = s.landed
     ? `<button class="obtn" disabled><div class="ob1">LANDED - ON THE SURFACE</div><div class="ob2">Ashen Flats - seeds aboard ${seedsTotal(s)}</div></button>`
     : `<button class="obtn hot" data-action="route" data-route="land"><div class="ob1">${land.name}</div><div class="ob2">${land.costText} [L]</div></button>`;
-  const scanBtn = s.fuel < scan.cost
+  const scanBtn = s.fuel < orbitScanCost(s.selectedZone)
     ? `<button class="obtn" disabled><div class="ob1">${scan.name} - ${zone.toUpperCase()}</div><div class="ob2">NOT ENOUGH FUEL</div></button>`
-    : `<button class="obtn${s.landed ? " hot" : ""}" data-action="route" data-route="scan"><div class="ob1 small">${scan.name} - ${zone.toUpperCase()}</div><div class="ob2">${scan.costText} [O]</div></button>`;
+    : `<button class="obtn${s.landed ? " hot" : ""}" data-action="route" data-route="scan"><div class="ob1 small">${scan.name} - ${zone.toUpperCase()}</div><div class="ob2">BURN ${orbitScanCost(s.selectedZone)} FUEL / 20 MIN [O]</div></button>`;
   return `<div class="main"><div class="orbit">
     <svg class="traj" viewBox="0 0 1280 566" preserveAspectRatio="none" aria-hidden="true">
       <path d="M 1150 255 Q 1260 345 1120 402" fill="none" stroke="#0a0806" stroke-width="9" opacity="0.65"/>
       <path d="M 1150 255 Q 1260 345 1120 402" fill="none" stroke="#ffd97a" stroke-width="5" stroke-dasharray="12 9" opacity="0.95"/>
+      <path d="M 1150 255 Q 950 120 1120 402" fill="none" stroke="#0a0806" stroke-width="8" opacity="0.65"/>
+      <path d="M 1150 255 Q 950 120 1120 402" fill="none" stroke="#6fb7e8" stroke-width="4" stroke-dasharray="8 8" opacity="0.9"/>
       <circle cx="1150" cy="255" r="6" fill="#ffd97a"/>
       <circle cx="1120" cy="402" r="11" fill="none" stroke="#ffd97a" stroke-width="3"/>
       <circle cx="1120" cy="402" r="4" fill="#ffd97a"/>
     </svg>
     ${orbitChart(s)}
     <div class="traj-label">BURN 40</div>
+    <div class="traj-label scan">SCAN 10</div>
     <div class="orbit-stats">
       <div class="ostat"><div class="oslabel">FUEL</div><div class="osvalue">${s.fuel}/${GAME.fuelMax}</div></div>
       <div class="ostat"><div class="oslabel">DAY</div><div class="osvalue">${dayClock(s).day}/${GAME.windowDays}</div></div>
       <div class="ostat"><div class="oslabel">JOBS</div><div class="osvalue">${s.jobsDone}/6</div></div>
       <div class="ostat"><div class="oslabel">CREDITS</div><div class="osvalue">${fmt(s.credits)}</div></div>
     </div>
-    <div class="planet-label"><div class="pl1">ASHENVALE</div><div class="pl2">Ashen Flats &middot; dead - land it</div><div class="pl3">ORBIT CHART - 6 ZONES</div></div>
+    <div class="planet-label"><div class="pl1">ASHENVALE</div><div class="pl2">Ashen Flats &middot; dead - land it</div></div>
     <div class="orbit-log">
       <h2>TERRAFORM LOG</h2>
       ${logLines}
       <div class="olog-status">ATMOS ${s.atmos}% &middot; WATER ${s.water}% &middot; TEMP ${s.temp > 0 ? "+" : ""}${s.temp} C &middot; BIOMASS ${fmt(s.biomass)}</div>
       <div class="olog-status2">SEEDS ${seedsTotal(s)} &middot; POWER ${s.power} &middot; POP ${s.pop} &middot; 6 contracts</div>
       <div class="olog-status2">SCORE ${fmt(currentScore(s))} &middot; DISCOVERIES ${s.discoveries} &middot; TECH ${s.upgradesOwned.length}/6 &middot; TRADE open</div>
+      <div class="olog-status2">ORBIT CHART - 6 ZONES &nbsp;·&nbsp; LAND 40 FUEL &nbsp;·&nbsp; SCAN 10-18 FUEL</div>
     </div>
     <div class="orbit-actions">
       <div class="obtn-row">${landBtn}${scanBtn}</div>

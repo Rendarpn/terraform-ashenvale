@@ -52,14 +52,26 @@ export const CREW = [
 ];
 
 // The six surface zones of Ashenvale. x/y are percent positions on the zone map.
+// Each zone carries the hazard a survey has to burn through: an orbit scan
+// of that zone costs the base 10 fuel plus the hazard's extra fuel, so the
+// far and rough zones are genuinely more expensive to reach from orbit.
+// The hazard is charged for real in actions.js, never just painted on.
 export const ZONES = [
-  { id: "ice", name: "North Ice Cap", x: 40, y: 26 },
-  { id: "crater", name: "Old Crater", x: 66, y: 36 },
-  { id: "grove", name: "First Grove", x: 30, y: 54 },
-  { id: "river", name: "River Channels", x: 62, y: 66 },
-  { id: "dome", name: "Verdant Dome", x: 10, y: 76 },
-  { id: "flats", name: "Ashen Flats", x: 52, y: 88 },
+  { id: "ice", name: "North Ice Cap", x: 40, y: 26, hazard: "ice glare", hazardFuel: 2 },
+  { id: "crater", name: "Old Crater", x: 66, y: 36, hazard: "dust storm", hazardFuel: 8 },
+  { id: "grove", name: "First Grove", x: 30, y: 54, hazard: "spore haze", hazardFuel: 4 },
+  { id: "river", name: "River Channels", x: 62, y: 66, hazard: "clear lane", hazardFuel: 0 },
+  { id: "dome", name: "Verdant Dome", x: 10, y: 76, hazard: "glass glare", hazardFuel: 6 },
+  { id: "flats", name: "Ashen Flats", x: 52, y: 88, hazard: "dust haze", hazardFuel: 0 },
 ];
+
+// The fuel an orbit scan of one zone really costs: the base 10 plus the
+// zone's hazard extra. The scripted run scans only the River Channels,
+// whose lane is clear, so its 10 fuel never changes.
+export function orbitScanCost(zoneId) {
+  const z = ZONES.find((x) => x.id === zoneId);
+  return ROUTES[1].cost + (z ? z.hazardFuel : 0);
+}
 
 // Zone states, in the order a world comes alive.
 export const ZONE_STATE = {

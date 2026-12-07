@@ -62,9 +62,10 @@
   /* orbit view: four big numbers top-right, planet tags, trajectory, log + buttons */
   .orbit { position: absolute; inset: 0; }
   .traj { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-  .traj-label { position: absolute; left: 1160px; top: 270px; background: rgba(10,8,6,.88);
+  .traj-label { position: absolute; left: 1160px; top: 278px; background: rgba(10,8,6,.88);
     border: 1px solid #e8b13c; color: #ffd97a; font-size: 15px; font-weight: 800;
     padding: 3px 10px; border-radius: 6px; letter-spacing: 1px; }
+  .traj-label.scan { left: 1000px; top: 200px; border-color: #6fb7e8; color: #bfe0f5; }
   .orbit-stats { position: absolute; top: 14px; right: 16px; display: grid;
     grid-template-columns: 1fr 1fr; gap: 4px 22px; background: rgba(10,8,6,.82);
     border: 1px solid #8a6a2f; border-radius: 8px; padding: 10px 18px; }
@@ -78,17 +79,22 @@
   .pl1 { font-size: 24px; font-weight: 800; letter-spacing: 2px; color: #f0e8d8;
     text-shadow: 0 2px 4px #000, 0 0 8px #000; }
   .pl2 { font-size: 13px; color: #ffd97a; text-shadow: 0 1px 3px #000, 0 0 6px #000; }
-  .pl3 { font-size: 11px; letter-spacing: 1px; color: #e8b13c; font-weight: 800; margin-top: 2px;
-    text-shadow: 0 1px 3px #000, 0 0 6px #000; }
   /* orbit chart: the six zones plotted on the planet disc, same dark-glass
-     pills as the planet tags, so the cover reads as a map, not a sticker */
+     pills as the planet tags, so the cover reads as a map, not a sticker.
+     The pills share the planet tags' palette and soft shadow, and sit
+     translucent over the disc, so they read as part of the planet. */
   .orbit-chart { position: absolute; inset: 0; pointer-events: none; }
-  .omap { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; }
-  .omap-label { position: absolute; left: 50%; top: 28px; transform: translateX(-50%);
-    white-space: nowrap; text-align: center; font-size: 10px; line-height: 1.3; color: #f0e8d8;
-    text-shadow: 0 1px 2px #000, 0 0 4px #000; background: rgba(10,8,6,.55);
-    padding: 2px 6px; border-radius: 4px; }
-  .omap-label.left { left: auto; right: 30px; top: 50%; transform: translateY(-50%); text-align: right; }
+  .omap { position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; }
+  .omap .zdot-core { left: 9px; top: 9px; width: 12px; height: 12px; }
+  .omap-label { position: absolute; left: 50%; top: 32px; transform: translateX(-50%);
+    white-space: nowrap; text-align: center; font-size: 11px; line-height: 1.35; color: #f0e8d8;
+    text-shadow: 0 1px 2px #000, 0 0 4px #000; background: rgba(10,8,6,.72);
+    border: 1px solid rgba(138,106,47,.55); box-shadow: 0 2px 8px rgba(0,0,0,.5);
+    padding: 3px 8px; border-radius: 4px; }
+  .omap-label .omap-name { display: block; font-size: 13px; font-weight: 800; }
+  .omap-label .omap-pay { display: block; font-size: 11px; font-weight: 700; color: #ffd97a; }
+  .omap-label .omap-state { display: block; font-size: 11px; font-weight: 800; color: #c9b48a; }
+  .omap-label.left { left: auto; right: 34px; top: 50%; transform: translateY(-50%); text-align: right; }
   .orbit-log { position: absolute; top: 14px; left: 16px; width: 470px;
     background: rgba(10,8,6,.86); border: 1px solid #8a6a2f; border-radius: 8px;
     padding: 10px 14px; }
@@ -143,13 +149,19 @@
   .p-zones-big .zmap { height: 420px; }
   .p-zones-mid .zmap { height: 196px; }
   /* shot 2 only: the zone map panel lightens so the surface scene
-     (crew planting, river, landed ship) shows through it */
-  .main.shot-2 .p-zones-mid { background: rgba(12,10,8,.60); }
+     (crew planting, river, landed ship) shows through it, big and alive
+     instead of dimmed behind glass; the contracts panel lightens too */
+  .main.shot-2 .p-zones-mid { background: rgba(12,10,8,.45); }
   .main.shot-2 .p-zones-mid .zmap { background: rgba(20,14,8,.25); }
-  /* shot 3 only: the tech panels turn a little more translucent so the
-     green world shows at their edges; shot 4 is untouched */
-  .main.shot-3 .panel { background: rgba(12,10,8,.70); }
-  .main.shot-3 .ucard { background: rgba(20,14,8,.32); }
+  .main.shot-2 .p-contracts-mid { background: rgba(12,10,8,.60); }
+  /* shot 3 only: the tech panels turn more translucent and a little
+     narrower, so the green world (dome, rover, fields) shows through
+     and around them instead of hiding behind a wall of panels; shot 4
+     is untouched */
+  .main.shot-3 .panel { background: rgba(12,10,8,.55); }
+  .main.shot-3 .ucard { background: rgba(20,14,8,.22); }
+  .main.shot-3 .p-upgrades { width: 560px; }
+  .main.shot-3 .p-trade, .main.shot-3 .p-contracts-tech, .main.shot-3 .p-crew-tech { width: 580px; }
   .zdot { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; background: none;
     border: none; cursor: pointer; padding: 0; }
   .zdot-ring { position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--zc);
