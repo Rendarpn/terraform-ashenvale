@@ -46,7 +46,7 @@ const ORBIT_CHART_POS = {
   grove: { x: 1185, y: 165, label: "left", payoff: "+850 biomass" },
   river: { x: 1240, y: 250, label: "left", payoff: "+22 water" },
   flats: { x: 850, y: 378, label: "left", payoff: "+240 biomass" },
-  dome: { x: 1045, y: 395, label: "left", payoff: "+1,100 biomass" },
+  dome: { x: 1030, y: 372, label: "left", payoff: "+1,100 biomass" },
 };
 
 function sceneFor(s) {
@@ -286,7 +286,7 @@ function tradePanel(s, cls) {
   return `<section class="panel ${cls}">
     <h2>CHARTER TRADE - VERDANT DOME</h2>
     ${rows}
-    <div class="tnote">Seed stock bought Day 1: -100 cr (in credits flow)<br>Biomass sells at 240 cr - harvest at the Grove</div>
+    <div class="tnote">Seed stock -100 cr on Day 1 &middot; Biomass sells at 240 cr - harvest at the Grove</div>
   </section>`;
 }
 
