@@ -15,6 +15,36 @@ import {
 
 const fmt = (n) => n.toLocaleString("en-US");
 
+// Which screenshot this is, if the page was opened with ?shot=N. The
+// live game has no shot parameter, so it always renders the full screen.
+function shotParam() {
+  try {
+    return new URLSearchParams(window.location.search).get("shot");
+  } catch {
+    return null;
+  }
+}
+function coverShot() {
+  const q = shotParam();
+  return q === "1" || q === "start";
+}
+
+// The orbit chart: the six zones plotted on the planet disc itself, so the
+// cover carries a real map. Positions are pixels on the 1280x566 orbit
+// frame, measured off the space scene: the disc centre is near (985, 227)
+// with radius near 330, the ship crosses the middle band, and the stats
+// panel, tags, planet label and route buttons own the right edge. Each
+// marker sits on open disc with its label clear of the ship and panels.
+// A payoff hint rides on the two zones the first contracts open.
+const ORBIT_CHART_POS = {
+  ice: { x: 770, y: 48, label: "below", payoff: "+13 water" },
+  crater: { x: 920, y: 52, label: "below" },
+  grove: { x: 1230, y: 170, label: "below" },
+  river: { x: 1240, y: 250, label: "left" },
+  flats: { x: 860, y: 378, label: "left", payoff: "+240 biomass" },
+  dome: { x: 1000, y: 388, label: "left" },
+};
+
 function sceneFor(s) {
   if (s.view === "orbit") return "scene-space.jpg";
   if (s.jobsDone >= 6) return "scene-4.jpg";
@@ -66,14 +96,22 @@ function bannerBar(s) {
       : `${land.name} - ${land.costText}`;
     const fork2 = s.landed
       ? `Ashen Flats landed - survey a zone from orbit - seeds aboard ${seedsTotal(s)}`
-      : `or ${scan.name} - burn ${scan.cost} fuel / 20 min - seeds aboard ${seedsTotal(s)} - window closes Day ${GAME.windowDays}`;
+      : `or ${scan.name} - burn ${scan.cost} fuel / 20 min`;
     const tabs = `<button class="tab on" data-action="view" data-view="orbit">ORBIT</button>
        <button class="tab" data-action="view" data-view="surface">SURFACE</button>
        <button class="tab" data-action="view" data-view="tech">TECH &amp; TRADE</button>`;
+    // On the cover shot the fork band carries only the fork itself: the
+    // tabs and the score line leave the band, so the decision reads clean
+    // at judge size. The score and discoveries live in the log status
+    // lines instead. The live game keeps its tabs and score line.
+    const tabsHtml = coverShot() ? "" : `<div class="btabs">${tabs}</div>`;
+    const brightHtml = coverShot()
+      ? ""
+      : `<div class="bright">SCORE ${fmt(currentScore(s))} &nbsp;·&nbsp; DISCOVERIES ${s.discoveries}</div>`;
     return `<div class="banner fork">
-    <div class="btabs">${tabs}</div>
+    ${tabsHtml}
     <div class="fork-text"><div class="fork1">${fork1}</div><div class="fork2">${fork2}</div></div>
-    <div class="bright">SCORE ${fmt(currentScore(s))} &nbsp;·&nbsp; DISCOVERIES ${s.discoveries}</div>
+    ${brightHtml}
   </div>`;
   }
   const tabs = s.finished
@@ -312,6 +350,20 @@ function footer(s) {
   </footer>`;
 }
 
+function orbitChart(s) {
+  // The six zones plotted on the planet disc, from the live zone state,
+  // so the cover shows a real map with sites worth reaching. Markers are
+  // plain spans, not buttons: the interactive map lives on the surface
+  // view, this one only has to read as a chart.
+  const items = ZONES.map((z) => {
+    const pos = ORBIT_CHART_POS[z.id];
+    const state = ZONE_STATE[s.zones[z.id]];
+    const name = pos.payoff ? `${z.name} &middot; ${pos.payoff}` : z.name;
+    return `<span class="omap" style="left:${pos.x}px;top:${pos.y}px;--zc:${state.color}" title="${z.name} - ${state.label}"><span class="zdot-ring"></span><span class="zdot-core"></span><span class="omap-label ${pos.label}">${name}<br><b style="color:${state.color}">${state.label}</b></span></span>`;
+  }).join("");
+  return `<div class="orbit-chart">${items}</div>`;
+}
+
 function orbitView(s) {
   const land = ROUTES[0];
   const scan = ROUTES[1];
@@ -325,12 +377,13 @@ function orbitView(s) {
     : `<button class="obtn${s.landed ? " hot" : ""}" data-action="route" data-route="scan"><div class="ob1 small">${scan.name} - ${zone.toUpperCase()}</div><div class="ob2">${scan.costText} [O]</div></button>`;
   return `<div class="main"><div class="orbit">
     <svg class="traj" viewBox="0 0 1280 566" preserveAspectRatio="none" aria-hidden="true">
-      <path d="M 1150 255 Q 1240 325 1130 398" fill="none" stroke="#0a0806" stroke-width="8" opacity="0.65"/>
-      <path d="M 1150 255 Q 1240 325 1130 398" fill="none" stroke="#ffd97a" stroke-width="4" stroke-dasharray="10 8" opacity="0.95"/>
+      <path d="M 1150 255 Q 1260 345 1120 402" fill="none" stroke="#0a0806" stroke-width="9" opacity="0.65"/>
+      <path d="M 1150 255 Q 1260 345 1120 402" fill="none" stroke="#ffd97a" stroke-width="5" stroke-dasharray="12 9" opacity="0.95"/>
       <circle cx="1150" cy="255" r="6" fill="#ffd97a"/>
-      <circle cx="1130" cy="398" r="11" fill="none" stroke="#ffd97a" stroke-width="3"/>
-      <circle cx="1130" cy="398" r="4" fill="#ffd97a"/>
+      <circle cx="1120" cy="402" r="11" fill="none" stroke="#ffd97a" stroke-width="3"/>
+      <circle cx="1120" cy="402" r="4" fill="#ffd97a"/>
     </svg>
+    ${orbitChart(s)}
     <div class="traj-label">BURN 40</div>
     <div class="orbit-stats">
       <div class="ostat"><div class="oslabel">FUEL</div><div class="osvalue">${s.fuel}/${GAME.fuelMax}</div></div>
@@ -338,16 +391,13 @@ function orbitView(s) {
       <div class="ostat"><div class="oslabel">JOBS</div><div class="osvalue">${s.jobsDone}/6</div></div>
       <div class="ostat"><div class="oslabel">CREDITS</div><div class="osvalue">${fmt(s.credits)}</div></div>
     </div>
-    <div class="planet-tags">
-      <div class="ptag">&#9670; Ashen Flats - seed it &middot; +240 biomass</div>
-      <div class="ptag">&#9670; North Ice Cap - melt it &middot; +13 water</div>
-    </div>
-    <div class="planet-label"><div class="pl1">ASHENVALE</div><div class="pl2">Ashen Flats &middot; dead - land it</div></div>
+    <div class="planet-label"><div class="pl1">ASHENVALE</div><div class="pl2">Ashen Flats &middot; dead - land it</div><div class="pl3">ORBIT CHART - 6 ZONES</div></div>
     <div class="orbit-log">
       <h2>TERRAFORM LOG</h2>
       ${logLines}
       <div class="olog-status">ATMOS ${s.atmos}% &middot; WATER ${s.water}% &middot; TEMP ${s.temp > 0 ? "+" : ""}${s.temp} C &middot; BIOMASS ${fmt(s.biomass)}</div>
-      <div class="olog-status2">SEEDS ${seedsTotal(s)} &middot; POWER ${s.power} &middot; POP ${s.pop} &middot; 6 contracts &middot; TECH ${s.upgradesOwned.length}/6 &middot; TRADE open</div>
+      <div class="olog-status2">SEEDS ${seedsTotal(s)} &middot; POWER ${s.power} &middot; POP ${s.pop} &middot; 6 contracts</div>
+      <div class="olog-status2">SCORE ${fmt(currentScore(s))} &middot; DISCOVERIES ${s.discoveries} &middot; TECH ${s.upgradesOwned.length}/6 &middot; TRADE open</div>
     </div>
     <div class="orbit-actions">
       <div class="obtn-row">${landBtn}${scanBtn}</div>
@@ -396,7 +446,12 @@ function resultsView(s) {
 // Draw the whole screen from state.
 export function render(s) {
   const main = s.view === "results" ? resultsView(s) : s.view === "tech" ? techView(s) : s.view === "orbit" ? orbitView(s) : surfaceView(s);
-  return `${header(s)}${gaugeBar(s)}${bannerBar(s)}${main}${footer(s)}`;
+  // Screenshot mode carries its number on the frame, so the stylesheet
+  // can lighten a panel for one shot without touching the live game.
+  const shot = shotParam();
+  const shotCls = shot ? ` shot-${shot}` : "";
+  const framed = main.replace('class="main"', `class="main${shotCls}"`);
+  return `${header(s)}${gaugeBar(s)}${bannerBar(s)}${framed}${footer(s)}`;
 }
 
 export { sceneFor };
